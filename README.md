@@ -47,7 +47,7 @@ This is a simple task, so there are no supplementary notes. A recorded real run 
 
 This is a Skill: a set of working instructions written for an AI to read. Any agent that can load skill files can use it. Claude Code and Codex are two of those agents. It isn't a standalone app or a new model, and it needs no extra API key or background service.
 
-**One edition for every language (since v4.1.0).** There is a single skill, `prompt-optimizer`, at the repository root. It replies in the language you write in: English requests get English labels and notes, Chinese requests get Chinese ones, and other languages are handled the same way. Your own wording and any material you paste are never translated. The rule file itself is written in Chinese; that doesn't change the language of the output. The separate English edition (`prompt-optimizer-en`, v3.5.3 rules) was removed in v4.1.0. If you used it, see [Upgrading from the English edition](#upgrading-from-the-english-edition-prompt-optimizer-en).
+**One edition for every language (since v4.1.0).** There is a single skill, `prompt-optimizer`, at the repository root. It replies in the language you write in: English requests get English labels and notes, Chinese requests get Chinese ones, and other languages are handled the same way. Source text stays in its original language by default. An explicit translation request applies only to the text you specify. The rule file itself is written in Chinese; that doesn't change the language of the output. The separate English edition (`prompt-optimizer-en`, v3.5.3 rules) was removed in v4.1.0. If you used it, see [Upgrading from the English edition](#upgrading-from-the-english-edition-prompt-optimizer-en).
 
 ## How it works
 
@@ -134,7 +134,7 @@ There are no other shortcuts. To set a target model or tool, or to let it ask yo
 ## When not to use it
 
 - **Simple tasks are easier to ask directly.** For a one-line translation or a short message, the result is about the same.
-- **It doesn't do the task.** If you want the analysis, article or code, ask the AI for it directly. Optimizing first pays off when you want to pin down requirements, reuse the same prompt, or the task has many hard constraints.
+- **It doesn't do the task.** If you want the analysis, article or code, ask the AI for it directly. Consider preparing a prompt when you want to pin down requirements, reuse the same prompt, or the task has many hard constraints.
 
 ## Tests and limits
 
