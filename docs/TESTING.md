@@ -1,5 +1,7 @@
 # 测试方法
 
+当前版以[评测入口](testing/RUNNERS.md)和实际题单为准。下文保留早期方案与历史结果。
+
 [English summary](#english-summary) · 中文
 
 这份文档写明提示词优化器做过哪些测试、每种测试具体怎么做、怎么判分，以及哪些结论成立、哪些不成立。数字都来自当时保存的运行记录；没有记录的细节，这里也不补。具体逐版数字见 [VALIDATION.md](../VALIDATION.md) 和 [CHANGELOG.md](../CHANGELOG.md)。

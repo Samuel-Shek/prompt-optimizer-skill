@@ -135,7 +135,7 @@ class TriggerEvalTests(unittest.TestCase):
 
     def test_dataset_shape_balance_and_no_existing_duplicates(self):
         cases = trigger.select_cases("all", "")
-        self.assertEqual(len(cases), 20)
+        self.assertEqual(len(cases), 32)
         old_inputs = []
         for path in HERE.glob("cases*.json"):
             for case in json.loads(path.read_text(encoding="utf-8"))["cases"]:
@@ -144,11 +144,61 @@ class TriggerEvalTests(unittest.TestCase):
                     old_inputs.append(case["effect"]["task"])
         for lang in ("zh", "en"):
             group = [c for c in cases if c["lang"] == lang]
-            self.assertEqual(len(group), 10)
-            self.assertEqual(sum(c["expected"] == "invoke" for c in group), 5)
+            self.assertEqual(len(group), 16)
+            self.assertEqual(sum(c["expected"] == "invoke" for c in group), 8)
+            self.assertEqual(sum(c["category"] == "gray" for c in group), 6)
         for case in cases:
-            self.assertEqual(set(case), {"id", "lang", "user_message", "expected", "reason"})
+            self.assertEqual(set(case), {"id", "lang", "user_message", "expected", "reason", "category"})
             self.assertNotIn(case["user_message"], old_inputs)
+
+    def test_false_and_missed_triggers_are_separate_by_category(self):
+        rows = {}
+        samples = [
+            ("plain", "direct", "SKILL: prompt-optimizer", 0),
+            ("plain", "invoke", "SKILL: none", 0),
+            ("gray", "direct", "SKILL: prompt-optimizer", 0),
+            ("gray", "invoke", "SKILL: none", 0),
+            ("gray", "invoke", "SKILL: prompt-optimizer", 0),
+            ("gray", "invoke", "garbled", 0),
+            ("gray", "direct", "SKILL: prompt-optimizer", 1),
+            ("gray", "invoke", "SKILL: none", None),
+        ]
+        for i, (category, expected, text, code) in enumerate(samples):
+            rows[str(i)] = trigger.score_result({"category": category, "lang": "en", "expected": expected}, result(text, code), "output")
+        summary = trigger.summarize(rows)
+        self.assertEqual((summary["false_triggers"], summary["missed_triggers"]), (2, 2))
+        for category in ("plain", "gray"):
+            group = summary["by_category"][category]
+            self.assertEqual((group["false_triggers"], group["missed_triggers"]), (1, 1))
+        self.assertEqual(summary["by_category"]["gray"]["parse_failures"], 1)
+        self.assertEqual(summary["by_category"]["gray"]["exit_failures"], 2)
+        self.assertEqual(summary["by_category"]["gray"]["invoke_recall"]["total"], 4)
+
+    def test_legacy_records_default_to_plain_and_empty_gray_is_explicit(self):
+        row = trigger.score_result({"lang": "en", "expected": "direct"}, result("SKILL: none"), "output")
+        del row["category"]
+        summary = trigger.summarize({"legacy": row})
+        self.assertEqual(summary["by_category"]["plain"]["total"], 1)
+        self.assertEqual(summary["by_category"]["gray"]["total"], 0)
+        self.assertIsNone(summary["by_category"]["gray"]["invoke_recall"]["rate"])
+
+    def test_unknown_category_is_rejected(self):
+        cases = {"cases": [{"id": "X", "lang": "en", "expected": "direct", "user_message": "Hi", "reason": "Clear", "category": "typo"}]}
+        path = self.root / "cases.json"
+        path.write_text(json.dumps(cases))
+        with mock.patch.object(trigger, "CASES", path), self.assertRaisesRegex(ValueError, "category"):
+            trigger.select_cases("all", "")
+
+    def test_gray_report_from_stub_run(self):
+        selected = trigger.select_cases("all", "GZ01,GE04")
+        replies = {c["user_message"]: "SKILL: prompt-optimizer" if c["expected"] == "direct" else "SKILL: none" for c in selected}
+        self.run.side_effect = lambda prompt, *args: result(replies[prompt])
+        out = self.root / "gray"
+        self.assertEqual(self.invoke("--out", str(out), "--ids", "GZ01,GE04"), 1)
+        summary = json.loads((out / "trigger_manifest.json").read_text())["summary"]
+        self.assertEqual(summary["by_category"]["gray"]["total"], 2)
+        self.assertEqual(summary["false_triggers"], 1)
+        self.assertEqual(summary["missed_triggers"], 1)
 
     def test_ids_and_language_filter(self):
         self.assertEqual([c["id"] for c in trigger.select_cases("en", " TE02,TE01 ")], ["TE01", "TE02"])
@@ -213,6 +263,17 @@ class TriggerEvalTests(unittest.TestCase):
                 self.invoke("--out", str(self.root / "bad"), *extra)
         self.run.assert_not_called()
         self.assertFalse((self.root / "bad").exists())
+
+    def test_runner_declarations_are_recorded_in_report_and_stdout(self):
+        for declared in ("unknown", "codex", "claude-official"):
+            out = self.root / declared
+            stdout = io.StringIO()
+            with contextlib.redirect_stdout(stdout):
+                self.assertEqual(trigger.main(["--out", str(out), "--ids", "TE01", "--runner", declared]), 0)
+            manifest = json.loads((out / "trigger_manifest.json").read_text())
+            label = "CLAUDE-OFFICIAL" if declared == "claude-official" else "NON-CLAUDE-OFFICIAL"
+            self.assertEqual(manifest["runner_provenance"]["label"], label)
+            self.assertEqual(json.loads(stdout.getvalue())["runner_provenance"], manifest["runner_provenance"])
 
     def test_defaults(self):
         out = self.root / "defaults"

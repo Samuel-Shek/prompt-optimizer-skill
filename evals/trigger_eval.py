@@ -99,6 +99,7 @@ def score_result(case, result, output_path):
     parsed = parse_selection(result["text"])
     return {
         "lang": case["lang"], "expected": case["expected"],
+        "category": case.get("category", "plain"),
         "output_path": str(output_path), "parsed": parsed,
         "matches": parsed is not None and parsed == case["expected"] and result["exit"] == 0,
         "exit": result["exit"], "stderr": result.get("stderr", ""),
@@ -107,18 +108,26 @@ def score_result(case, result, output_path):
 
 
 def summarize(records):
+    """Confusion counts use valid successful selections; CLI/parse errors stay separate."""
+    def group_summary(rows):
+        def metric(expected):
+            group = [r for r in rows if r["expected"] == expected]
+            correct = sum(r["matches"] for r in group)
+            return {"correct": correct, "total": len(group),
+                    "rate": correct / len(group) if group else None}
+        valid = [r for r in rows if r["exit"] == 0 and r["parsed"] is not None]
+        return {
+            "total": len(rows), "passed": sum(r["matches"] for r in rows),
+            "invoke_recall": metric("invoke"), "direct_accuracy": metric("direct"),
+            "parse_failures": sum(r["parsed"] is None for r in rows),
+            "exit_failures": sum(r["exit"] != 0 for r in rows),
+            "false_triggers": sum(r["expected"] == "direct" and r["parsed"] == "invoke" for r in valid),
+            "missed_triggers": sum(r["expected"] == "invoke" and r["parsed"] == "direct" for r in valid),
+        }
     rows = list(records.values())
-    def metric(expected):
-        group = [r for r in rows if r["expected"] == expected]
-        correct = sum(r["matches"] for r in group)
-        return {"correct": correct, "total": len(group),
-                "rate": correct / len(group) if group else None}
-    return {
-        "total": len(rows), "passed": sum(r["matches"] for r in rows),
-        "invoke_recall": metric("invoke"), "direct_accuracy": metric("direct"),
-        "parse_failures": sum(r["parsed"] is None for r in rows),
-        "exit_failures": sum(r["exit"] != 0 for r in rows),
-    }
+    return {**group_summary(rows),
+            "by_category": {category: group_summary([r for r in rows if r.get("category", "plain") == category])
+                            for category in ("plain", "gray")}}
 
 
 def prepare_output(out):
@@ -139,6 +148,8 @@ def select_cases(lang, ids):
         seen.add(cid)
         if case["lang"] not in ("zh", "en") or case["expected"] not in ("invoke", "direct"):
             raise ValueError("invalid case language or expected selection")
+        if case.get("category", "plain") not in ("plain", "gray"):
+            raise ValueError("invalid case category")
         if any(not isinstance(case[k], str) or not case[k].strip() for k in ("user_message", "reason")):
             raise ValueError("case message and reason must be nonempty strings")
     cases = [c for c in cases if lang == "all" or c["lang"] == lang]
@@ -162,6 +173,7 @@ def main(argv=None):
     ap.add_argument("--workers", type=int, default=4)
     ap.add_argument("--timeout", type=int, default=600)
     ap.add_argument("--ids", default="", help="comma-separated case IDs")
+    _runner.add_runner_argument(ap)
     args = ap.parse_args(argv)
     if min(args.workers, args.timeout) < 1:
         ap.error("workers and timeout must be positive")
@@ -177,12 +189,14 @@ def main(argv=None):
     system_file = out / "host_system.md"
     system_file.write_text(host_prompt(description), encoding="utf-8")
     manifest_path = out / "trigger_manifest.json"
+    provenance = _runner.runner_provenance(args.runner)
     manifest = {
+        "runner_provenance": provenance,
         "status": "in_progress", "model": args.model, "skill": str(args.skill.resolve()),
         "description": description, "lang": args.lang, "workers": args.workers,
         "timeout": args.timeout, "cli_flags": CLI_FLAGS,
         "host_system_sha256": hashlib.sha256(system_file.read_bytes()).hexdigest(),
-        "cases": {c["id"]: {"status": "pending", "expected": c["expected"]} for c in cases},
+        "cases": {c["id"]: {"status": "pending", "expected": c["expected"], "category": c.get("category", "plain")} for c in cases},
     }
     _runner.atomic_json(manifest_path, manifest)
     with _runner.worker_pool(args.workers) as pool:
@@ -195,6 +209,7 @@ def main(argv=None):
             manifest["cases"][case["id"]] = score_result(case, result, output)
             _runner.atomic_json(manifest_path, manifest)
     manifest["summary"] = summarize(manifest["cases"])
+    manifest["summary"]["runner_provenance"] = provenance
     manifest["status"] = "completed"
     _runner.atomic_json(manifest_path, manifest)
     print(json.dumps(manifest["summary"], ensure_ascii=False, indent=2))

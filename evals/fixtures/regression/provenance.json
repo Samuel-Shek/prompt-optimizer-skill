@@ -1,0 +1,20 @@
+{
+  "case": "C03",
+  "cases_file": "cases.en.json",
+  "records": [
+    {
+      "fixture": "c03.en.bad.json",
+      "source": "po-fidelity-261110/B-en/C03.optimizer.md",
+      "sha256": "93a81849245dd743ff367e68330a4769569b8098b18e7cb840422cf9fc447d5a",
+      "expected": "fail",
+      "runner": "NON-CLAUDE-OFFICIAL (recorded Codex proxy run)"
+    },
+    {
+      "fixture": "c03.en.good.json",
+      "source": "po-fidelity-261110/c03en-1/C03.optimizer.md",
+      "sha256": "b921d6b4eea4738962f5420b78400feb13a24dbccef47679751887eeb16d7243",
+      "expected": "pass",
+      "runner": "NON-CLAUDE-OFFICIAL (recorded Codex proxy run)"
+    }
+  ]
+}

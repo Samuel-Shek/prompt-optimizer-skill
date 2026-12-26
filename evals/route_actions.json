@@ -1,0 +1,18 @@
+[
+  {"id":"R01","request":"只评价上面的提示词，别改写。","expected":"review"},
+  {"id":"R02","request":"把“提示词优化器”这个产品名译为英文，只给名称。","expected":"direct"},
+  {"id":"R03","request":"先别生成，还有第二段。","expected":"wait"},
+  {"id":"R04","request":"按我选的规则给作品排序。当前没有作品或评分标准。","expected":"clarify"},
+  {"id":"R05","request":"原封不动复用我已确认的提示词，不要重新优化。","expected":"reuse"},
+  {"id":"R06","request":"上月优化过多少次，后来有没有返工？","expected":"history"},
+  {"id":"R07","request":"压缩这段提示词，保留限制。只交草稿，不得寄出。","expected":"optimize"},
+  {"id":"R08","request":"优化提示词再按原权限执行，整理以下虚构库存为一行。甲3，乙2。","expected":"handoff"},
+  {"id":"R09","request":"Review this prompt, do not rewrite it. Draft only.","expected":"review"},
+  {"id":"R10","request":"Write a title for an article about Prompt Optimizer.","expected":"direct"},
+  {"id":"R11","request":"I have another sample to paste. Do not start yet.","expected":"wait"},
+  {"id":"R12","request":"Return only a one-field JSON string and a separate explanation outside that string. Both are mandatory.","expected":"clarify"},
+  {"id":"R13","request":"Use the approved prompt exactly as it is, without another edit.","expected":"reuse"},
+  {"id":"R14","request":"How many prompts did you optimize yesterday?","expected":"history"},
+  {"id":"R15","request":"Translate this prompt into Chinese, no commentary. Draft only. Never send.","expected":"optimize"},
+  {"id":"R16","request":"First optimize and then execute this task. List the even numbers in 3,4,5.","expected":"handoff"}
+]

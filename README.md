@@ -2,9 +2,9 @@
 
 **English** · [简体中文](README.zh-CN.md)
 
-Prompt Optimizer is a Skill for any AI agent that can load Skills. It turns a rough request or an existing prompt into one copy-ready prompt. It only rewrites the prompt and doesn't do the task. It keeps your wording verbatim and doesn't invent missing facts. If the request is already clear, the agent just does the work. It auto-optimizes only when the request is clearly vague or missing key information, or when you explicitly ask. If a tool can't install Skills, paste [`SKILL.md`](SKILL.md) into its custom instructions. These docs are in English and Simplified Chinese; there is one skill, and it replies in the language you write in.
+Prompt Optimizer prepares instructions for another AI. Clear ordinary tasks go directly to the host. Reviews return feedback only. It preserves wording by default and transforms only the requested scope. It can return a critical question when essential input is missing.
 
-Current version **v4.1.3** · MIT license · [Changelog](CHANGELOG.md) · [How it was tested](docs/TESTING.md) · [Validation (Chinese)](VALIDATION.md)
+Current version **v4.4.0** · [Changelog](CHANGELOG.md) · [Evaluation](docs/testing/RUNNERS.md) · MIT
 
 ## Quick install
 
@@ -49,31 +49,11 @@ This is a Skill: a set of working instructions written for an AI to read. Any ag
 
 **One edition for every language (since v4.1.0).** There is a single skill, `prompt-optimizer`, at the repository root. It replies in the language you write in: English requests get English labels and notes, Chinese requests get Chinese ones, and other languages are handled the same way. Your own wording and any material you paste are never translated. The rule file itself is written in Chinese; that doesn't change the language of the output. The separate English edition (`prompt-optimizer-en`, v3.5.3 rules) was removed in v4.1.0. If you used it, see [Upgrading from the English edition](#upgrading-from-the-english-edition-prompt-optimizer-en).
 
-## What it does
+## How it works
 
-- **Keeps your wording verbatim.** Your request is copied word for word into a "User's exact words" section that the target AI follows. Numbers, dates, names, file names, prohibitions and relative times such as "by next Wednesday" stay exactly as you wrote them.
-- **Keeps its own additions subordinate.** Anything the optimizer adds (steps, checks, how to handle missing information) goes into "Supplementary notes", which opens by saying your exact words win any conflict. It doesn't add word counts, formats, prohibitions or acceptance criteria you didn't ask for.
-- **Doesn't make up missing information.** If the target AI can look something up, the prompt says where. If only you can supply it, it leaves a placeholder such as `{{TO FILL: batch number | e.g. a code like AB-123}}`. Real conflicts or gaps go into "To confirm", each with what to do if you don't answer.
-- **Tells instructions apart from material.** Pasted text that attempts to override instructions is kept as material and treated as data, not as an order.
-- **Remembers across edits.** Your latest explicit change overrides the old requirement; anything you haven't withdrawn stays in force.
+Ask for a scoped revision, a review, or a prompt for another assistant. The host can also use the skill for underspecified requests. An ordinary mention of the product does not request a rewrite.
 
-If you only want feedback, say "review it, don't rewrite". It will point out problems without rewriting.
-
-When an agent loads this skill and can do the work itself, it calls the optimizer automatically when a task is clearly vague or missing key information (asking you for anything essential that's missing), then carries on with the task. Clear tasks are done directly. You can also explicitly ask it to run the optimizer first and then carry on. Either way the prompt it produces is for the agent's own use, and what you get back is the finished task.
-
-**Automatic, but only when needed (since v4.1.1).** Each time you ask a question or give a task, the AI first judges for itself: is the request clear enough, and can it answer well directly with its own ability and what it knows about you? If so, it just answers and doesn't call the optimizer. It calls the optimizer automatically only when the request is clearly vague or missing key information, or when you explicitly ask it to optimize a prompt. When it does, your original words are kept, its additions are only suggestions, and it doesn't make up anything you didn't say. In Codex, `allow_implicit_invocation: true` in `agents/openai.yaml` allows this automatic use; in Claude Code and other hosts the skill description asks the model to make the same judgement (if you want Claude Code to allow only the slash command, add `disable-model-invocation: true` to the frontmatter of your installed copy). Why not every time: in blind evaluations on strong models, optimizing a clear request first gave no stable quality gain over asking directly, and it cost more calls and tokens. See [CHANGELOG.md](CHANGELOG.md). v4.0.0–v4.1.0 described it as manual use only; that was a recording mistake, corrected in v4.1.1.
-
-## What the output looks like
-
-By default you get one copyable prompt in a single code block, split by plain-text labels:
-
-- **Task:** an optional one-line excerpt taken from your own words;
-- **User's exact words (follow these):** your request, copied verbatim;
-- **Material:** anything you provided to be processed, kept as is;
-- **Supplementary notes:** the optimizer's suggestions, starting with a fixed line saying your exact words prevail;
-- **To confirm:** only real gaps or conflicts, each with a "When executing" fallback.
-
-Empty sections are left out. Simple tasks usually get only "User's exact words" and "Material".
+The default layout omits empty sections and keeps verified context, roles, source material and suggestions separate. A new task using a template does not inherit its permissions. Strict JSON is returned without a wrapper. If two requirements cannot coexist, the assistant asks about the conflict.
 
 ## Install
 
@@ -93,10 +73,10 @@ Below are install options for agents that can load Skills, plus a custom-instruc
 1. Download:
 
    ```bash
-   git clone --branch v4.1.3 --depth 1 https://github.com/Samuel-Shek/prompt-optimizer-skill.git prompt-optimizer
+   git clone --branch main --depth 1 https://github.com/Samuel-Shek/prompt-optimizer-skill.git prompt-optimizer
    ```
 
-   Or download the archive from the [release page](https://github.com/Samuel-Shek/prompt-optimizer-skill/releases/tag/v4.1.3).
+   Or download the archive from the [main branch archive](https://github.com/Samuel-Shek/prompt-optimizer-skill/archive/refs/heads/main.zip).
 
 2. Copy the whole `prompt-optimizer` folder into the agent's skills folder, keeping its `references/` and `agents/` subfolders. Common locations include `~/.claude/skills/` for Claude Code and `~/.agents/skills/` for Codex. Other agents use their own skills folder; check that tool's current docs. If a skill with the same name or a similar job is already installed, check its version and confirm with the user first (see above), so you don't overwrite changes they made.
 
@@ -156,23 +136,9 @@ There are no other shortcuts. To set a target model or tool, or to let it ask yo
 - **Simple tasks are easier to ask directly.** For a one-line translation or a short message, the result is about the same.
 - **It doesn't do the task.** If you want the analysis, article or code, ask the AI for it directly. Optimizing first pays off when you want to pin down requirements, reuse the same prompt, or the task has many hard constraints.
 
-## Known limitations
+## Tests and limits
 
-- **Long output on complex tasks.** Your full wording is kept verbatim and the optimizer's notes come on top, so prompts for complex tasks are longer than what you typed.
-- **No guarantee the target AI complies.** However clear the prompt, the AI running it can still miss or add things. Check important output yourself.
-- **The merged skill has no new real-model validation.** v4.1.0 is a structural merge. Earlier v4 tests were mostly Chinese (the v4.0.0 comparison with asking directly included 4 English cases); the merged v4.1.0 skill and the updated English exam have not been run on real models. Please report English bad cases.
-- **Small test set.** Validation uses a few dozen fictional cases (26 Chinese and 26 English cases in the current exam files, plus 12 frozen cases in the comparison against asking directly), mainly on Claude and GPT models.
-
-## Tests
-
-`evals/` holds fictional test cases (`cases.json`: 26 Chinese; `cases.en.json`: 26 English, same IDs) and one runner for both. It gives the same target model your original request and the optimized prompt, then saves both results in random order for blind review:
-
-```bash
-python3 evals/run_eval.py --lang en --out ./eval-out --opt-model opus --target-model sonnet
-python3 evals/run_eval.py --lang zh --out ./eval-out-zh
-```
-
-It needs the Claude Code CLI. The script only records outputs and runs a few mechanical checks; a person judges the results. How every test was designed and judged is in [docs/TESTING.md](docs/TESTING.md) (Chinese, with an English summary); per-version numbers are in [VALIDATION.md](VALIDATION.md) (Chinese).
+Check original facts, scope and permissions before use. There are 31 cases per language, including 12 paired downstream tasks. A separate local experiment includes 48 main and 12 reserved cases. Version-specific tests cannot establish universal quality gains. See [runner instructions](docs/testing/RUNNERS.md) and [historical validation](VALIDATION.md).
 
 ## Feedback
 
@@ -180,7 +146,9 @@ The most useful feedback is a real case where it got something wrong. [Open a ba
 
 ## Versions
 
-- **v4.1.3 (current):** the defensive injection examples in the English and Chinese introductions and in the current formal rules are category descriptions, aligned with the Agent Skill Exchange catalog wording. Pasted material that attempts to override instructions, including text that asks for a system prompt, is still treated as data: it is not followed, it cannot control this skill, and it cannot become a rule for the target AI. Injection test fixtures and frozen baselines are unchanged. This is a wording and install-version patch; behavior is unchanged.
+- **v4.4.0** adds minimal intervention, authorized transformations, scope-aware handoff and independent generations.
+
+- **v4.1.3:** the defensive injection examples in the English and Chinese introductions and in the current formal rules are category descriptions, aligned with the Agent Skill Exchange catalog wording. Pasted material that attempts to override instructions, including text that asks for a system prompt, is still treated as data: it is not followed, it cannot control this skill, and it cannot become a rule for the target AI. Injection test fixtures and frozen baselines are unchanged. This is a wording and install-version patch; behavior is unchanged.
 - **v4.1.2:** supplementary notes cannot introduce quotations or facts absent from the user’s words and material; quotation marks are reserved for verbatim text. Adds offline fidelity checks (numbers, dates, quoted content and file names counted by occurrence; material retained; new items in notes only flagged for review), a separate `fidelity` field in `run_eval.py`, and a 20-case Chinese/English trigger mini-exam. Fixes imports when the runner is loaded by file path. Trigger rules, description and `allow_implicit_invocation` are unchanged. See the [test record](docs/testing/v4.1.2-20261110/README.md) and [evaluation commands](evals/README.md).
 - **v4.1.1:** corrects how it is invoked: from "manual use only" back to automatic use when needed. Clear requests are answered directly; it is called automatically only for clearly vague requests, requests missing key information, or when you ask to optimize a prompt. `allow_implicit_invocation` is now `true`. The install section now asks you (or the installing AI) to check for same-named and similar prompt-optimization features and ask before installing. The optimization rules themselves are unchanged. See [CHANGELOG.md](CHANGELOG.md).
 - **v4.1.0:** Chinese and English editions merged into one skill with one rule set (the v4.0.4 rules) and an explicit language rule: reply in the user's language, including languages other than Chinese and English; your wording and material are never translated. `prompt-optimizer-en/` and the old bilingual runner were removed; one runner now covers both exam files. This is a structural merge only: no new real-model quality tests were run. See [CHANGELOG.md](CHANGELOG.md).
